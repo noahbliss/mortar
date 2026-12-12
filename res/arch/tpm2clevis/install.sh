@@ -17,6 +17,7 @@ sed -i -e "/^SLOT=.*/{s//SLOT=$SLOT/;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFI
 sed -i -e "/^HEADERSHA256=.*/{s//HEADERSHA256=$HEADERSHA256/;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
 sed -i -e "/^HEADERFILE=.*/{s##HEADERFILE=\"$HEADERFILE\"#;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
 sed -i -e "/^TOKENID=.*/{s//TOKENID=$TOKENID/;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
+sed -i -e "/^ALLOWDISCARDS=.*/{s//ALLOWDISCARDS=$LUKS_ALLOW_DISCARDS/;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
 
 echo "Installed."
 echo "Please add \"mortar\" to your /etc/mkinitcpio.conf \"HOOKS=\" immediately prior to the \"encrypt\" hook."

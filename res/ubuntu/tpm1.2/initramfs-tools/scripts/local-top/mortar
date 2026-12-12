@@ -33,6 +33,7 @@ SLOT= #Keyslot number in use by mortar.
 TPMINDEX=
 HEADERSHA256=
 HEADERFILE=
+ALLOWDISCARDS= #Set from LUKS_ALLOW_DISCARDS in mortar.env: yes, no, or empty to follow crypttab.
 
 # Test if the disk is already unlocked.
 if [ -e /dev/mapper/"$CRYPTNAME" ]; then exit; fi
@@ -58,6 +59,27 @@ if cryptsetup luksHeaderBackup "$CRYPTDEV" --header-backup-file "$HEADERFILE"; t
     sleep 2
 fi
 
+# Discards (TRIM). ALLOWDISCARDS is baked in from LUKS_ALLOW_DISCARDS in mortar.env:
+# "yes" always passes --allow-discards, "no" never does, and empty follows the "discard"
+# option of this device's entry in the host's /etc/crypttab, which the mortar hook copies
+# into the initramfs as /etc/mortar-crypttab. This mirrors what the distro's own unlock would do.
+discards=""
+case "$ALLOWDISCARDS" in
+	yes) discards="yes" ;;
+	no) ;;
+	*)
+		if [ -r /etc/mortar-crypttab ]; then
+			while read -r ctname _ _ ctopts _; do
+				if [ "$ctname" = "$CRYPTNAME" ]; then
+					case ",$ctopts," in *,discard,*) discards="yes" ;; esac
+					break
+				fi
+			done < /etc/mortar-crypttab
+		fi
+		;;
+esac
+if [ -n "$discards" ]; then echo "Allowing discards (TRIM) on $CRYPTNAME."; fi
+
 # Get Mortar key.
 tpm_nvread -i "$TPMINDEX" -f /tmp/mortar.key >/dev/null
 # Disable future key fetches.
@@ -65,7 +87,7 @@ tcsd && sleep 1
 tpm_nvread -i "$TPMINDEX" -s 0 >> /dev/null
 
 # Decrypt disk.
-if cryptsetup luksOpen $CRYPTDEV $CRYPTNAME --key-file /tmp/mortar.key; then
+if cryptsetup luksOpen ${discards:+--allow-discards} $CRYPTDEV $CRYPTNAME --key-file /tmp/mortar.key; then
     echo -e "TPM VALIDATION SUCCEEDED.\n\nI found $CRYPTNAME."
     rm /tmp/mortar.key
     if [ -f /tmp/mortar.key ]; then echo "FAILED TO REMOVE KEYFILE!"; fi

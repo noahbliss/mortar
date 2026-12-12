@@ -13,6 +13,7 @@ slot= #Keyslot number for clevis.
 headersha256=
 headerfile=
 tokenid=
+allowdiscards= #Set from LUKS_ALLOW_DISCARDS in mortar.env: yes, no, or empty to follow crypttab.
 
 # Test if the disk is already unlocked.
 if [ -e /dev/mapper/"$cryptname" ]; then exit; fi
@@ -40,11 +41,32 @@ if cryptsetup luksHeaderBackup "$cryptdev" --header-backup-file "$headerfile"; t
     sleep 2
 fi
 
+# Discards (TRIM). allowdiscards is baked in from LUKS_ALLOW_DISCARDS in mortar.env:
+# "yes" always passes --allow-discards, "no" never does, and empty follows the "discard"
+# option of this device's entry in the host's /etc/crypttab, which the mortar hook copies
+# into the initramfs as /etc/mortar-crypttab. This mirrors what the distro's own unlock would do.
+discards=""
+case "$allowdiscards" in
+	yes) discards="yes" ;;
+	no) ;;
+	*)
+		if [ -r /etc/mortar-crypttab ]; then
+			while read -r ctname _ _ ctopts _; do
+				if [ "$ctname" = "$cryptname" ]; then
+					case ",$ctopts," in *,discard,*) discards="yes" ;; esac
+					break
+				fi
+			done < /etc/mortar-crypttab
+		fi
+		;;
+esac
+if [ -n "$discards" ]; then echo "Allowing discards (TRIM) on $cryptname."; fi
+
 # Verify Secureboot and decrypt.
 
 # If LUKS1
 if cryptsetup isLuks --type luks1 "$cryptdev"; then
-	if luksmeta load -d "$cryptdev" -s "$slot" -u "$slotuuid" | clevis decrypt | cryptsetup luksOpen "$cryptdev" "$cryptname"; then
+	if luksmeta load -d "$cryptdev" -s "$slot" -u "$slotuuid" | clevis decrypt | cryptsetup luksOpen ${discards:+--allow-discards} "$cryptdev" "$cryptname"; then
 		RESULT="pass"
 	else
 		RESULT="fail"
@@ -55,7 +77,7 @@ fi
 if cryptsetup isLuks --type luks2 "$cryptdev"; then
 	# jose jwe fmt -c outputs extra \n, so clean it up and pass to disk for unlocking.
 	key=`cryptsetup token export --token-id "$tokenid" "$cryptdev" | jose fmt -j- -Og jwe -o- | jose jwe fmt -i- -c | tr -d '\n'`
-	if echo -n "$key" | clevis decrypt | cryptsetup luksOpen "$cryptdev" "$cryptname"; then
+	if echo -n "$key" | clevis decrypt | cryptsetup luksOpen ${discards:+--allow-discards} "$cryptdev" "$cryptname"; then
 		RESULT="pass"
 	else
 		RESULT="fail"

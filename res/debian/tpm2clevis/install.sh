@@ -17,7 +17,7 @@ find "$INITRAMFS_DIR" -maxdepth 1 -type f -name 'mortar-*' -exec rm -f {} +
 
 for MORTAR_FILE in "${MORTAR_FILES[@]}"; do
     # Clear variables from any previous iteration to prevent leakage.
-    unset CRYPTDEV CRYPTNAME SLOTUUID SLOT HEADERSHA256 HEADERFILE TOKENID LUKSVER
+    unset CRYPTDEV CRYPTNAME SLOTUUID SLOT HEADERSHA256 HEADERFILE TOKENID LUKSVER LUKS_ALLOW_DISCARDS
     echo "Installing with MORTAR_FILE: $MORTAR_FILE"
     source "$MORTAR_FILE"
 
@@ -33,6 +33,7 @@ for MORTAR_FILE in "${MORTAR_FILES[@]}"; do
     sed -i -e "/^HEADERSHA256=.*/{s//HEADERSHA256=$HEADERSHA256/;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
     sed -i -e "/^HEADERFILE=.*/{s##HEADERFILE=\"$HEADERFILE\"#;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
     sed -i -e "/^TOKENID=.*/{s//TOKENID=$TOKENID/;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
+    sed -i -e "/^ALLOWDISCARDS=.*/{s//ALLOWDISCARDS=$LUKS_ALLOW_DISCARDS/;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
 done
 
 update-initramfs -u

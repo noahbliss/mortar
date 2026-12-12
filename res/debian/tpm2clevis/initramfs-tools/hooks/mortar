@@ -99,3 +99,10 @@ bash_bin=$(find_binary "bash")
 copy_exec "${luksmeta_bin}" /bin || die 2 "Unable to copy ${luksmeta_bin}"
 copy_exec "${jose_bin}" /bin || die 2 "Unable to copy ${jose_bin}"
 copy_exec "${bash_bin}" /bin || die 2 "Unable to copy ${bash_bin} to initrd image"
+
+# Copy the host's crypttab so the unlock script can honor its per-device options (e.g. "discard").
+# It is re-read on every initramfs build, so crypttab edits take effect on the next rebuild.
+if [ -r /etc/crypttab ]; then
+    mkdir -p "${DESTDIR}/etc"
+    cp /etc/crypttab "${DESTDIR}/etc/mortar-crypttab" || die 2 "Unable to copy /etc/crypttab to initrd image"
+fi

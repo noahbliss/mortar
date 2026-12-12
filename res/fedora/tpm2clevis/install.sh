@@ -16,5 +16,6 @@ sed -i -e "/^slot=.*/{s//slot=$slot/;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFI
 sed -i -e "/^headersha256=.*/{s//headersha256=$headersha256/;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
 sed -i -e "/^headerfile=.*/{s##headerfile=\"$headerfile\"#;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
 sed -i -e "/^tokenid=.*/{s//tokenid=$tokenid/;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
+sed -i -e "/^allowdiscards=.*/{s//allowdiscards=$LUKS_ALLOW_DISCARDS/;:a" -e '$!N;$!b' -e '}' "$INITRAMFSSCRIPTFILE"
 
 echo "Installed. You'll need to run \`dracut -f\` then generate and sign the efi file."

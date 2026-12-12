@@ -49,3 +49,10 @@ echo "127.0.0.1 localhost\n::1     localhost ip6-localhost ip6-loopback\nff02::1
 #create etc/group
 echo "root:x:0:" > ${DESTDIR}/etc/group
 echo "tss:x:$groupid:" >>  ${DESTDIR}/etc/group
+
+# Copy the host's crypttab so the unlock script can honor its per-device options (e.g. "discard").
+# It is re-read on every initramfs build, so crypttab edits take effect on the next rebuild.
+if [ -r /etc/crypttab ]; then
+  mkdir -p "${DESTDIR}/etc"
+  cp /etc/crypttab "${DESTDIR}/etc/mortar-crypttab"
+fi

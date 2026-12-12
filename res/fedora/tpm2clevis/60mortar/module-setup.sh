@@ -43,6 +43,12 @@ inst "${luksmeta_bin}" || echo "Unable to copy ${luksmeta_bin}"
 inst "${jose_bin}" || echo "Unable to copy ${jose_bin}"
 inst "${bash_bin}" || echo "Unable to copy ${bash_bin} to initrd image"
 
+# Copy the host's crypttab so mortar.sh can honor its per-device options (e.g. "discard").
+# A private name keeps it apart from the /etc/crypttab that dracut's crypt module manages.
+if [ -r /etc/crypttab ]; then
+	inst_simple /etc/crypttab /etc/mortar-crypttab || echo "Unable to copy /etc/crypttab to initrd image"
+fi
+
 dracut_need_initqueue
 }
 

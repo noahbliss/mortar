@@ -220,6 +220,22 @@ This will:
  - Add a mount entry to `/etc/fstab`
  - Open the LUKS device and mount it
 
+## Discards (TRIM) on SSDs
+Mortar opens your LUKS device in the initramfs before the distro's own unlock runs, so mortar decides whether discards (TRIM) pass through the encryption. By default it follows the setting you would give the distro for that device:
+
+| Distro | Where the setting lives |
+|--------|-------------------------|
+| Debian, Ubuntu, Fedora, CentOS | the `discard` option of the device's line in `/etc/crypttab` (matched by its name, `CRYPTNAME`) |
+| Arch (`encrypt` hook) | `allow-discards` in the `cryptdevice=<device>:<name>:allow-discards` kernel option in `/etc/mortar/cmdline.conf` |
+
+Example `/etc/crypttab` line: `nvme0n1p3_crypt UUID=<the-uuid> none luks,discard`
+
+The mortar initramfs hook copies `/etc/crypttab` into the initramfs (as `/etc/mortar-crypttab`) every time the initramfs is built, so after editing crypttab or the kernel command line, rebuild the initramfs (`update-initramfs -u`, `dracut -f` or `mkinitcpio -P`) and regenerate the EFI with `mortar-compilesigninstall`.
+
+To override the distro setting, set `LUKS_ALLOW_DISCARDS="yes"` or `"no"` in the device's `/etc/mortar/mortar*.env`, then rerun the `./3-` script (or the `install.sh` for your distro under `res/`) and regenerate the EFI. LUKS1 cannot store the setting in its header, so it has to be passed at every unlock. A LUKS2 header may already carry a persistent flag (`cryptsetup refresh --allow-discards --persistent <name>`); cryptsetup applies that flag even when mortar does not pass `--allow-discards`, so `"no"` does not turn it off.
+
+**Security trade-off:** with discards enabled, the SSD learns which blocks are unused, and anyone who can read the raw disk can see that free-space pattern (and from it, hints such as the filesystem type and how full it is). The contents of your data stay encrypted. Many users accept this for the SSD's performance and lifespan; if your threat model includes someone forensically inspecting the raw disk, leave discards off. See the `discard` entry in `man crypttab` and `--allow-discards` in `man cryptsetup`.
+
 ## TODO:  
  - Add functionality that stores an OTP private key in the TPM instead of a LUKS key. This would allow an end user to leverage a TPM for boot integrity checking without having to trust it to securely store keys.  
  - Investigate feasibility of storing the entire luks header in the nvram of the TPM module.  

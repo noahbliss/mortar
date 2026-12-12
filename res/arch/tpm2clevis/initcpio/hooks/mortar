@@ -17,6 +17,7 @@ SLOT= #Keyslot number for clevis.
 HEADERSHA256=
 HEADERFILE=
 TOKENID=
+ALLOWDISCARDS= #Set from LUKS_ALLOW_DISCARDS in mortar.env: yes, no, or empty to follow the cryptdevice= kernel option.
 
 # Test if the disk is already unlocked.
 if [ -e /dev/mapper/"$CRYPTNAME" ]; then exit; fi
@@ -44,11 +45,32 @@ if cryptsetup luksHeaderBackup "$CRYPTDEV" --header-backup-file "$HEADERFILE"; t
 	sleep 2
 fi
 
+# Discards (TRIM). ALLOWDISCARDS is baked in from LUKS_ALLOW_DISCARDS in mortar.env:
+# "yes" always passes --allow-discards, "no" never does, and empty follows the encrypt
+# hook's own kernel option, cryptdevice=<device>:<dmname>:allow-discards, when <dmname>
+# matches CRYPTNAME. This mirrors what the encrypt hook would do if it opened the disk.
+discards=""
+case "$ALLOWDISCARDS" in
+yes) discards="yes" ;;
+no) ;;
+*)
+if [ -n "$cryptdevice" ]; then
+IFS=: read -r _ cdname cdopts <<EOF
+$cryptdevice
+EOF
+if [ "$cdname" = "$CRYPTNAME" ]; then
+case ",$cdopts," in *,allow-discards,*) discards="yes" ;; esac
+fi
+fi
+;;
+esac
+if [ -n "$discards" ]; then echo "Allowing discards (TRIM) on $CRYPTNAME."; fi
+
 # Verify Secureboot and decrypt.
 
 # If LUKS1
 if cryptsetup isLuks --type luks1 "$CRYPTDEV"; then
-	if luksmeta load -d "$CRYPTDEV" -s "$SLOT" -u "$SLOTUUID" | clevis decrypt | cryptsetup luksOpen "$CRYPTDEV" "$CRYPTNAME"; then
+	if luksmeta load -d "$CRYPTDEV" -s "$SLOT" -u "$SLOTUUID" | clevis decrypt | cryptsetup luksOpen ${discards:+--allow-discards} "$CRYPTDEV" "$CRYPTNAME"; then
 		RESULT="pass"
 	else
 		RESULT="fail"
@@ -59,7 +81,7 @@ fi
 if cryptsetup isLuks --type luks2 "$CRYPTDEV"; then
 	# jose jwe fmt -c outputs extra \n, so clean it up and pass to disk for unlocking.
 	key=`cryptsetup token export --token-id "$TOKENID" "$CRYPTDEV" | jose fmt -j- -Og jwe -o- | jose jwe fmt -i- -c | tr -d '\n'`
-	if echo -n "$key" | clevis decrypt | cryptsetup luksOpen "$CRYPTDEV" "$CRYPTNAME"; then
+	if echo -n "$key" | clevis decrypt | cryptsetup luksOpen ${discards:+--allow-discards} "$CRYPTDEV" "$CRYPTNAME"; then
 		RESULT="pass"
 	else
 		RESULT="fail"
